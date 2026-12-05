@@ -1,0 +1,117 @@
+# API REST de TaskFlow — ejemplos ejecutables
+#
+# Formato "HTTP Client" (extensión REST Client de VS Code o el cliente HTTP de JetBrains).
+# Cada petición se envía con "Send Request". Contrato completo: docs/plan-implementacion.md §2.
+#
+# Autenticación: la API usa la cookie de sesión de Auth.js. Lo más sencillo es iniciar sesión
+# en el navegador y copiar el valor de la cookie `authjs.session-token` en @session.
+# Con curl, ver el bloque "Login con curl" al final del archivo.
+
+@base = http://localhost:3000
+@session = pega-aqui-el-valor-de-authjs.session-token
+@cookie = authjs.session-token={{session}}
+
+### Registro (público) — 201, 400 VALIDATION_ERROR, 409 EMAIL_TAKEN
+POST {{base}}/api/auth/register
+Content-Type: application/json
+
+{ "name": "Ana", "email": "ana@example.com", "password": "secreto123" }
+
+### Catálogo de prioridades
+GET {{base}}/api/priorities
+Cookie: {{cookie}}
+
+### ---------------- Proyectos ----------------
+
+### Listar proyectos con contadores
+GET {{base}}/api/projects
+Cookie: {{cookie}}
+
+### Crear proyecto — 409 PROJECT_NAME_TAKEN si el nombre existe
+POST {{base}}/api/projects
+Cookie: {{cookie}}
+Content-Type: application/json
+
+{ "name": "Trabajo", "description": "Tareas del equipo", "color": "#c97b26" }
+
+### Editar proyecto (parcial)
+@projectId = id-de-un-proyecto
+PATCH {{base}}/api/projects/{{projectId}}
+Cookie: {{cookie}}
+Content-Type: application/json
+
+{ "color": "#1e699a" }
+
+### Borrar proyecto (borra sus tareas) — 204
+DELETE {{base}}/api/projects/{{projectId}}
+Cookie: {{cookie}}
+
+### ---------------- Etiquetas ----------------
+
+### Listar etiquetas
+GET {{base}}/api/tags
+Cookie: {{cookie}}
+
+### Crear etiqueta — 409 TAG_NAME_TAKEN si el nombre existe
+POST {{base}}/api/tags
+Cookie: {{cookie}}
+Content-Type: application/json
+
+{ "name": "urgente", "color": "#a46011" }
+
+### ---------------- Tareas ----------------
+
+### Listar con filtros, búsqueda y orden (todos opcionales)
+GET {{base}}/api/tasks?status=TODO&priorityId=3&overdue=true&q=informe&sort=dueDate&order=asc
+Cookie: {{cookie}}
+
+### Ordenar por prioridad (valor numérico del catálogo), de alta a baja
+GET {{base}}/api/tasks?sort=priority&order=desc
+Cookie: {{cookie}}
+
+### Crear tarea — solo title y projectId son obligatorios (prioridad por defecto: Media)
+POST {{base}}/api/tasks
+Cookie: {{cookie}}
+Content-Type: application/json
+
+{
+  "title": "Preparar la demo",
+  "projectId": "{{projectId}}",
+  "priorityId": 3,
+  "dueDate": "2026-12-20",
+  "tagIds": []
+}
+
+### Editar tarea (parcial). Cambiar a DONE fija completedAt; dueDate null la quita
+@taskId = id-de-una-tarea
+PATCH {{base}}/api/tasks/{{taskId}}
+Cookie: {{cookie}}
+Content-Type: application/json
+
+{ "status": "DONE" }
+
+### Mover en el kanban: columna destino y tarjetas vecinas (ambas opcionales)
+PATCH {{base}}/api/tasks/{{taskId}}/move
+Cookie: {{cookie}}
+Content-Type: application/json
+
+{ "status": "IN_PROGRESS", "beforeId": null, "afterId": null }
+
+### Borrar tarea — 204
+DELETE {{base}}/api/tasks/{{taskId}}
+Cookie: {{cookie}}
+
+### ---------------- Dashboard ----------------
+
+### Métricas: totales, progreso por proyecto y completadas por día (14 días)
+GET {{base}}/api/stats
+Cookie: {{cookie}}
+
+# ---------------- Login con curl ----------------
+#
+#   J=cookies.txt
+#   T=$(curl -s -c $J http://localhost:3000/api/auth/csrf | sed 's/.*"csrfToken":"\([^"]*\)".*/\1/')
+#   curl -s -c $J -b $J -X POST http://localhost:3000/api/auth/callback/credentials \
+#     --data-urlencode "csrfToken=$T" --data-urlencode "email=demo@taskflow.local" \
+#     --data-urlencode "password=demo1234" -o /dev/null
+#   curl -s -b $J http://localhost:3000/api/projects

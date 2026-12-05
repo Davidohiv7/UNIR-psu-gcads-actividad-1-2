@@ -1,0 +1,12 @@
+.next
+src/generated
+prisma/migrations
+node_modules
+pnpm-lock.yaml
+next-env.d.ts
+coverage
+*.tsbuildinfo
+# Documentos redactados a mano/por la IA: se conserva su formato
+docs
+AGENTS.md
+CLAUDE.md

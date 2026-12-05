@@ -4,7 +4,7 @@
 
 ## 1. Descripción
 
-TaskFlow es una aplicación web de gestión de tareas personales. Cada usuario se registra, organiza su trabajo en proyectos, clasifica las tareas por estado, prioridad, fecha límite y etiquetas, y lo visualiza en lista, en tablero kanban y en un panel de métricas. Los datos persisten en una base de datos SQLite.
+TaskFlow es una aplicación web de gestión de tareas personales. Cada usuario se registra, organiza su trabajo en proyectos, clasifica las tareas por estado, prioridad, fecha límite y etiquetas, y lo visualiza en lista, en tablero kanban y en un panel de métricas. Los datos persisten en una base de datos PostgreSQL que se ejecuta en local con Docker.
 
 ### Necesidad que resuelve
 
@@ -35,7 +35,7 @@ Usuario individual. No hay colaboración ni roles: cada usuario solo ve y modifi
 - Login con proveedores OAuth, recuperación de contraseña y verificación de email.
 - Subtareas, adjuntos, comentarios y tareas recurrentes.
 - Despliegue en la nube, HTTPS y dominio propio.
-- Batería completa de tests, que corresponde a la Actividad 2. Aquí solo hay tests unitarios puntuales.
+- Tests automatizados (unitarios, de integración y de interfaz) y su entorno: son el objeto de la Actividad 2, que parte de esta aplicación. La lógica de negocio se aísla en funciones puras (`domain/`, `task.query.ts`) para facilitarlos.
 
 ## 3. Requisitos funcionales
 
@@ -64,7 +64,7 @@ Usuario individual. No hay colaboración ni roles: cada usuario solo ve y modifi
 |---|---|
 | RF-20 | Crear una tarea con título (obligatorio, máximo 200 caracteres), descripción, proyecto, estado, prioridad, fecha límite y etiquetas. |
 | RF-21 | Estados posibles: `TODO`, `IN_PROGRESS` y `DONE`, con `TODO` por defecto. |
-| RF-22 | Prioridades posibles: `LOW`, `MEDIUM` y `HIGH`, con `MEDIUM` por defecto. |
+| RF-22 | Las prioridades vienen de un catálogo en base de datos (Baja = 1, Media = 2, Alta = 3), con Media por defecto. El valor numérico define el orden. |
 | RF-23 | Editar cualquier campo de una tarea y eliminarla. |
 | RF-24 | Al pasar a `DONE` se registra `completedAt`; al salir de `DONE` se limpia. |
 | RF-25 | Una tarea está vencida si tiene fecha límite anterior a hoy y no está en `DONE`. Se marca visualmente. |
@@ -106,16 +106,16 @@ Usuario individual. No hay colaboración ni roles: cada usuario solo ve y modifi
 
 | ID | Requisito |
 |---|---|
-| RNF-01 | **Seguridad.** Contraseñas con hash (bcrypt o argon2). Toda entrada de la API se valida con Zod en el servidor. La autorización se comprueba en cada Route Handler, no solo en el middleware. |
+| RNF-01 | **Seguridad.** Contraseñas con hash Argon2id (`argon2`). Toda entrada de la API se valida con Zod en el servidor. La autorización se comprueba en cada Route Handler, no solo en el middleware. |
 | RNF-02 | **API.** REST con JSON y códigos HTTP coherentes (`200`, `201`, `204`, `400`, `401`, `404`, `409`, `500`). Los errores siguen el formato `{ error: { code, message, details? } }`. |
 | RNF-03 | **Tipado.** TypeScript en modo `strict` de extremo a extremo. Los tipos se derivan de Prisma y Zod, sin `any`. |
-| RNF-04 | **Usabilidad.** Interfaz responsive (escritorio y móvil) con Material UI, estados de carga y error, y confirmación antes de borrar. |
-| RNF-05 | **Persistencia.** SQLite gestionada con migraciones de Prisma. El fichero `.db` vive en un volumen Docker para sobrevivir a recreaciones del contenedor. |
+| RNF-04 | **Usabilidad.** Interfaz responsive (escritorio y móvil) con Material UI, estados de carga y error, y confirmación antes de borrar. Sistema de diseño propio: primary Curious Blue `#3498db`, secondary Brandy Punch `#c97b26`, neutral `#737373`, Roboto Slab para títulos y Open Sans para el cuerpo (detalle en el plan de implementación, sección 8). |
+| RNF-05 | **Persistencia.** PostgreSQL gestionado con migraciones de Prisma. Los datos viven en un volumen Docker con nombre, para sobrevivir a recreaciones del contenedor. |
 | RNF-06 | **Ejecución.** `docker compose up --build` levanta la aplicación completa en cualquier máquina con Docker, sin instalar Node ni dependencias. Las migraciones se aplican al arrancar el contenedor. La configuración se hace por variables de entorno, con un `.env.example` documentado. El README incluye además las instrucciones para ejecutar sin Docker (`npm`). |
-| RNF-07 | **Calidad.** ESLint y Prettier configurados, más tests unitarios con Vitest para la lógica de dominio (vencimiento, `completedAt`, orden kanban, métricas) y los esquemas de validación. |
+| RNF-07 | **Calidad.** ESLint (con una regla que impone las capas) y Prettier, y TypeScript estricto. La lógica de dominio (vencimiento, `completedAt`, orden kanban, métricas, filtros) se escribe como funciones puras para que se pueda probar en la Actividad 2. |
 | RNF-08 | **Sesiones.** Sesión JWT en cookie `httpOnly`, `sameSite=lax` y `secure` cuando se sirve por HTTPS, con caducidad explícita (`maxAge` configurable por variable de entorno, 8 h por defecto). |
 | RNF-09 | **Buenas prácticas.** Separación de capas (rutas → servicios → acceso a datos), sin valores mágicos (enums y constantes), funciones pequeñas y nombradas por intención, y manejo de errores centralizado. La estructura de carpetas se define tras inicializar el proyecto. |
-| RNF-10 | **Rendimiento.** Las listas de hasta unos 1.000 tareas por usuario responden en menos de 300 ms en un equipo de desarrollo estándar, con índices en `(userId, status)`, `(userId, dueDate)` y `(projectId)`. |
+| RNF-10 | **Rendimiento.** Las listas de hasta unos 1.000 tareas por usuario responden en menos de 300 ms en un equipo de desarrollo estándar, con índices que cubren los filtros y la ordenación. **Todo el filtrado, la ordenación y la agregación se resuelven en la base de datos**, no en memoria. |
 
 ## 5. Stack tecnológico
 
@@ -123,15 +123,14 @@ Usuario individual. No hay colaboración ni roles: cada usuario solo ve y modifi
 |---|---|---|
 | Framework | Next.js (App Router) y TypeScript | Un solo proyecto para el frontend y la API. |
 | API | Route Handlers (`app/api/**/route.ts`) | API REST explícita, documentable y probable con curl. Útil para la Actividad 2. |
-| ORM | Prisma | Migraciones, tipos generados y soporte de SQLite. |
-| Base de datos | SQLite | Persistencia local sin un servicio adicional. Suficiente para un uso monousuario. |
+| ORM | Prisma | Migraciones y tipos generados. |
+| Base de datos | PostgreSQL (en Docker) | Enums nativos, búsqueda sin distinguir mayúsculas (`ILIKE`, también con letras acentuadas), zonas horarias en SQL (`AT TIME ZONE`) y concurrencia real. Sustituye a SQLite (ver la entrada #15 de la bitácora). |
 | Autenticación | Auth.js (next-auth v5) con el proveedor Credentials y sesión JWT | Integración nativa con Next.js. Credentials exige la estrategia JWT. Limitación aceptada: un JWT no se puede revocar en el servidor antes de que caduque, y se mitiga con un `maxAge` corto (RNF-08). |
 | Validación | Zod | Esquemas compartidos entre cliente y servidor. |
 | UI | Material UI (MUI) | Catálogo de componentes completo; ahorra tiempo de maquetación. |
 | Gráficos | MUI X Charts (Community, MIT) | Hereda el tema de MUI. Ver la sección 5.1. |
 | Arrastrar y soltar | dnd-kit | Librería mantenida, accesible y compatible con React 19. |
 | Fechas | date-fns | Ligera y basada en funciones puras. |
-| Tests | Vitest | Rápido y compatible con TypeScript y ESM. |
 | Contenedores | Docker y Docker Compose | Quien evalúa levanta la aplicación con un solo comando. |
 
 ### 5.1 Librería de gráficos (decidido: MUI X Charts Community)
@@ -153,12 +152,14 @@ Auth.js y Next.js han tenido vulnerabilidades. Destaca CVE-2025-29927 en Next.js
 User      (id, name, email UNIQUE, passwordHash, createdAt)
 Project   (id, userId → User, name, description?, color, createdAt)      UNIQUE(userId, name)
 Task      (id, userId → User, projectId → Project, title, description?,
-           status, priority, dueDate?, position, completedAt?, createdAt, updatedAt)
+           status, priorityId → Priority, dueDate?, position, completedAt?, createdAt, updatedAt)
+Priority  (id, value UNIQUE, label UNIQUE)                               catálogo global
 Tag       (id, userId → User, name, color)                               UNIQUE(userId, name)
 TaskTag   (taskId → Task, tagId → Tag)                                   PK(taskId, tagId)
 ```
 
-- `status` y `priority` se modelan como **enums de Prisma** (`TaskStatus` y `TaskPriority`), no como strings mágicos. El soporte de enums con SQLite se verifica al instalar Prisma.
+- `status` se modela como **enum de Prisma** (`TaskStatus`), no como strings mágicos. En PostgreSQL es un tipo `ENUM` nativo.
+- `priority` es una **tabla de catálogo** (`Priority`) con un valor numérico, para poder ordenar y filtrar por prioridad en SQL. Sus filas se insertan en la migración.
 - `position` es un número de coma flotante para ordenar dentro de una columna del kanban. Al insertar entre dos tarjetas se usa el punto medio, sin reindexar toda la columna.
 - Borrado en cascada: User → Project → Task → TaskTag, y Tag → TaskTag.
 
@@ -189,10 +190,12 @@ docker compose up --build     # http://localhost:3000
 
 ```
 docker compose
+ ├─ db  (postgres, healthcheck, volumen con nombre: persiste entre reinicios)
  └─ app (imagen multi-stage, Next.js en modo standalone, puerto 3000)
-     ├─ al arrancar: prisma migrate deploy
-     └─ volumen con nombre: /data/taskflow.db (SQLite; persiste entre reinicios)
+     └─ espera a que db esté sana y, al arrancar, ejecuta prisma migrate deploy
 ```
+
+En desarrollo, `docker compose up db` levanta solo la base de datos, y la aplicación corre con `pnpm dev`.
 
 - Se incluye un seed opcional con un usuario demo y datos de ejemplo, para que quien evalúe pueda probar la aplicación sin registrarse.
 - La aplicación se sirve por HTTP en `localhost`. La cookie de sesión lleva `secure` solo cuando se sirve por HTTPS (RNF-08).
@@ -206,7 +209,7 @@ docker compose
 4. Un segundo usuario no puede acceder a los recursos del primero (comprobado con curl).
 5. `docker compose up --build` en una máquina limpia, con solo Docker instalado, levanta la aplicación en `http://localhost:3000` con la base de datos migrada.
 6. Los datos persisten tras `docker compose down` y un nuevo `up`.
-7. `npm test` pasa los tests unitarios.
+7. `pnpm check` (lint, formato y tipos) y `pnpm build` pasan sin errores.
 
 ## 10. Restricción del proceso
 
