@@ -1,3 +1,15 @@
+# TaskFlow con Docker Compose.
+#
+#   docker compose up --build   → aplicación completa en http://localhost:3000
+#   pnpm db:up                  → solo PostgreSQL, para desarrollar con `pnpm dev`
+#
+# Todas las variables tienen un valor por defecto: funciona sin .env. Para personalizar,
+# copia .env.example a .env. El AUTH_SECRET por defecto es público (está en este archivo):
+# vale para evaluar en local, nunca para un despliegue real.
+
+x-database-url: &database-url postgresql://${POSTGRES_USER:-taskflow}:${POSTGRES_PASSWORD:-taskflow}@db:5432/${POSTGRES_DB:-taskflow}
+x-auth-secret: &auth-secret ${AUTH_SECRET:-taskflow-local-dev-secret-change-me-in-production}
+
 services:
   db:
     image: postgres:17-alpine
@@ -15,6 +27,47 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # Tarea de un solo uso: aplica las migraciones y, si SEED_DEMO_DATA=true, carga el usuario
+  # demo (solo si aún no existe, para no borrar cambios en reinicios). La app espera a que termine.
+  migrate:
+    build:
+      context: .
+      target: migrator
+    environment:
+      DATABASE_URL: *database-url
+      AUTH_SECRET: *auth-secret
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+      SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-demo1234}
+    command:
+      - sh
+      - -c
+      - >-
+        pnpm exec prisma migrate deploy &&
+        if [ "$$SEED_DEMO_DATA" = "true" ]; then
+        node --conditions=react-server --import tsx prisma/seed.ts --skip-if-exists;
+        fi
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    build:
+      context: .
+      target: runner
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: *database-url
+      AUTH_SECRET: *auth-secret
+      SESSION_MAX_AGE_HOURS: ${SESSION_MAX_AGE_HOURS:-8}
+      # Zona horaria que define "hoy" (decisión 1). El contenedor está en UTC por defecto.
+      TZ: ${TZ:-Europe/Madrid}
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
 
 volumes:
   taskflow-db:

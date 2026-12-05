@@ -190,10 +190,13 @@ docker compose up --build     # http://localhost:3000
 
 ```
 docker compose
- ├─ db  (postgres, healthcheck, volumen con nombre: persiste entre reinicios)
- └─ app (imagen multi-stage, Next.js en modo standalone, puerto 3000)
-     └─ espera a que db esté sana y, al arrancar, ejecuta prisma migrate deploy
+ ├─ db       (postgres 17, healthcheck, volumen con nombre: persiste entre reinicios)
+ ├─ migrate  (tarea única: prisma migrate deploy + seed demo si no existe; espera a que db esté sana)
+ └─ app      (imagen mínima con Next.js standalone, usuario sin privilegios, puerto 3000;
+              arranca cuando migrate termina correctamente)
 ```
+
+Las migraciones van en un servicio aparte y no en el arranque de `app`. Así la imagen final no necesita la CLI de Prisma ni las dependencias de desarrollo.
 
 En desarrollo, `docker compose up db` levanta solo la base de datos, y la aplicación corre con `pnpm dev`.
 
@@ -213,4 +216,4 @@ En desarrollo, `docker compose up db` levanta solo la base de datos, y la aplica
 
 ## 10. Restricción del proceso
 
-Todo el código lo genera el asistente de IA (Claude Code). El autor especifica, revisa, pide correcciones y documenta, pero no escribe código manualmente. Las interacciones relevantes se registran en `docs/bitacora-prompts.md`.
+Todo el código lo genera el asistente de IA (Claude Code). El autor especifica, revisa, pide correcciones y documenta, pero no escribe código manualmente. Las interacciones relevantes se registran en una bitácora local (fuera de git) y sus extractos se incluyen en el informe de cada actividad.

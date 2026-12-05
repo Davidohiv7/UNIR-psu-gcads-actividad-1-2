@@ -10,9 +10,8 @@ import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
-import { signOut } from "next-auth/react";
 import { useState, type MouseEvent } from "react";
-import { ROUTES } from "@/shared/lib/routes";
+import { signOutToLogin } from "@/shared/lib/sign-out";
 
 const MAX_INITIALS = 2;
 
@@ -62,7 +61,7 @@ export function UserMenu({ name, email }: UserMenuProps) {
           </Typography>
         </Box>
         <Divider />
-        <MenuItem onClick={() => signOut({ redirectTo: ROUTES.login })}>
+        <MenuItem onClick={() => void signOutToLogin()}>
           <ListItemIcon>
             <LogoutOutlined fontSize="small" />
           </ListItemIcon>

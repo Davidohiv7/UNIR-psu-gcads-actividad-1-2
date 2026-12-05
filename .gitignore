@@ -43,3 +43,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Material de trabajo local (capturas, borradores): no se versiona
+/tmp/
+
+# Bitácoras de interacción con la IA: material de trabajo local, no son entregables del repositorio
+/docs/bitacora-*.md

@@ -1,6 +1,7 @@
 /**
  * Datos de demostración (`pnpm db:seed`). Es idempotente: borra el usuario demo (en cascada)
- * y lo vuelve a crear. No toca el catálogo de prioridades, que inserta la migración.
+ * y lo vuelve a crear, salvo con `--skip-if-exists`. No toca el catálogo de prioridades,
+ * que inserta la migración.
  *
  * Las fechas son relativas al día de ejecución, para que siempre haya tareas vencidas,
  * próximas a vencer y completadas en los últimos 14 días (dashboard).
@@ -16,6 +17,11 @@ import { primaryScale, secondaryScale, neutral } from "@/shared/theme/palette";
 const DEMO_USER = { name: "Usuario Demo", email: "demo@taskflow.local" } as const;
 const MIN_PASSWORD_LENGTH = 8;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
+/**
+ * Con este argumento el seed no hace nada si el usuario demo ya existe. Lo usa el servicio
+ * `migrate` de Docker, que se ejecuta en cada arranque: así no se pierden los cambios del demo.
+ */
+const SKIP_IF_EXISTS_FLAG = "--skip-if-exists";
 
 const PROJECTS = {
   personal: {
@@ -279,6 +285,14 @@ async function main(): Promise<void> {
     }
     return id;
   };
+
+  if (process.argv.includes(SKIP_IF_EXISTS_FLAG)) {
+    const exists = (await db.user.count({ where: { email: DEMO_USER.email } })) > 0;
+    if (exists) {
+      console.log(`Seed omitido: ${DEMO_USER.email} ya existe (${SKIP_IF_EXISTS_FLAG}).`);
+      return;
+    }
+  }
 
   await db.user.deleteMany({ where: { email: DEMO_USER.email } });
 

@@ -1,0 +1,21 @@
+# Dependencias y artefactos: se instalan y generan dentro de la imagen
+node_modules
+.next
+src/generated
+coverage
+*.tsbuildinfo
+next-env.d.ts
+
+# Secretos y configuración local: nunca dentro de la imagen
+.env
+.env.*
+!.env.example
+
+# Repositorio, documentación y herramientas
+.git
+.gitignore
+.claude
+docs
+*.md
+!README.md
+.DS_Store
