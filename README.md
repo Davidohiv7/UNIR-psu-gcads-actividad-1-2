@@ -1,6 +1,6 @@
 # TaskFlow
 
-Gestor de tareas personales: proyectos, etiquetas, prioridades, lista con filtros, tablero kanban y dashboard. Desarrollado íntegramente con un asistente de IA (Claude Code) como **Actividad 1** del curso de desarrollo con asistentes de IA.
+Gestor de tareas personales: proyectos, etiquetas, prioridades, lista con filtros, tablero kanban y dashboard. Desarrollado íntegramente con un asistente de IA (Claude Code) como **Actividad 1** del curso de desarrollo con asistentes de IA. La **Actividad 2** añade el entorno de pruebas automatizadas, también generado con IA (ver [Pruebas](#pruebas)).
 
 | Documento                                                  | Contenido                                          |
 | ---------------------------------------------------------- | -------------------------------------------------- |
@@ -8,6 +8,9 @@ Gestor de tareas personales: proyectos, etiquetas, prioridades, lista con filtro
 | [docs/plan-implementacion.md](docs/plan-implementacion.md) | Modelo de datos, API, vistas, decisiones de diseño |
 | [docs/arquitectura.md](docs/arquitectura.md)               | Estructura de carpetas, capas y convenciones       |
 | [docs/api.http](docs/api.http)                             | Ejemplos ejecutables de la API REST                |
+| [docs/plan-pruebas.md](docs/plan-pruebas.md)               | Plan de pruebas de la Actividad 2                  |
+| [docs/pruebas/estrategia.md](docs/pruebas/estrategia.md)   | Funcionalidades priorizadas por riesgo y alcance   |
+| [docs/pruebas/casos.md](docs/pruebas/casos.md)             | Catálogo de los 100 casos de prueba                |
 
 ## Ejecutar con Docker (recomendado)
 
@@ -65,6 +68,64 @@ pnpm dev               # http://localhost:3000
 | `pnpm db:seed`                | Recrea el usuario demo con datos de ejemplo              |
 | `pnpm db:reset`               | Borra la base de datos y la recrea desde las migraciones |
 | `pnpm db:studio`              | Prisma Studio para inspeccionar los datos                |
+
+## Pruebas
+
+Tres capas, cada una con su comando. El diseño de los casos está en [docs/pruebas/casos.md](docs/pruebas/casos.md); cada test lleva el identificador de su caso (`TC-U-xx`, `TC-I-xx`, `TC-E-xx`).
+
+| Capa        | Herramienta           | Dónde                | Qué prueba                                                                 |
+| ----------- | --------------------- | -------------------- | -------------------------------------------------------------------------- |
+| Unitarias   | Vitest                | `src/**/*.test.ts`   | Reglas de dominio, esquemas Zod y utilidades, sin base de datos (99 tests) |
+| Integración | Vitest + PostgreSQL   | `tests/integration/` | Los Route Handlers reales contra la base `taskflow_test` (36 tests)        |
+| E2E         | Playwright (Chromium) | `tests/e2e/`         | Flujos de usuario en el navegador sobre el build de producción (7 tests)   |
+
+### Requisitos
+
+Node.js 22 o superior, pnpm y Docker (para PostgreSQL). Las dependencias de pruebas están en `devDependencies` de `package.json`, con las versiones exactas en `pnpm-lock.yaml`.
+
+### Preparar el entorno (una vez)
+
+```bash
+cp .env.example .env   # si aún no existe
+pnpm test:setup
+```
+
+`pnpm test:setup` ejecuta [scripts/setup-tests.sh](scripts/setup-tests.sh):
+
+1. instala las dependencias (`pnpm install`);
+2. levanta PostgreSQL en Docker (`docker compose up -d --wait db`);
+3. crea y migra las bases de pruebas `taskflow_test` y `taskflow_e2e`;
+4. descarga Chromium para Playwright.
+
+Los tests **nunca** usan la base de desarrollo `taskflow`: se derivan de `DATABASE_URL` cambiando el nombre de la base, y una salvaguarda aborta si el nombre no termina en `_test` o `_e2e`. Cada test de integración empieza con las tablas vacías.
+
+### Ejecutar
+
+| Comando                 | Qué hace                                                                          |
+| ----------------------- | --------------------------------------------------------------------------------- |
+| `pnpm test:unit`        | Unitarias (≈1 s)                                                                  |
+| `pnpm test:watch`       | Unitarias en modo _watch_                                                         |
+| `pnpm test:integration` | Integración contra `taskflow_test` (la crea y migra si hace falta)                |
+| `pnpm test:coverage`    | Unitarias + integración con cobertura y umbrales mínimos                          |
+| `pnpm test:e2e`         | E2E: compila la app, la sirve en el puerto 3100 contra `taskflow_e2e` y la prueba |
+| `pnpm test:e2e:report`  | Abre el último informe de Playwright                                              |
+| `pnpm test`             | Las tres capas en orden                                                           |
+
+PostgreSQL tiene que estar en marcha (`pnpm db:up`). La primera ejecución de las E2E tarda más porque compila la aplicación.
+
+### Informes
+
+| Informe                         | Ubicación                             |
+| ------------------------------- | ------------------------------------- |
+| Cobertura (HTML)                | `tests/reports/coverage/index.html`   |
+| Playwright (HTML)               | `tests/reports/playwright/index.html` |
+| Trazas y capturas de los fallos | `tests/reports/playwright-artifacts/` |
+
+La cobertura exige al menos un 90 % de líneas en `src/modules/*/domain` y un 80 % en `src/modules/*/server`; si no se alcanza, `pnpm test:coverage` falla.
+
+### Integración continua
+
+[.github/workflows/tests.yml](.github/workflows/tests.yml) ejecuta en GitHub Actions `pnpm check`, las unitarias, la integración con cobertura y las E2E, con un servicio de PostgreSQL 17. Los informes de cobertura y de Playwright se publican como artefactos de cada ejecución.
 
 ## Variables de entorno
 

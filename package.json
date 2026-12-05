@@ -15,6 +15,14 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck",
+    "test": "pnpm test:unit && pnpm test:integration && pnpm test:e2e",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "test:coverage": "vitest run --coverage",
+    "test:watch": "vitest --project unit",
+    "test:e2e": "playwright test",
+    "test:e2e:report": "playwright show-report tests/reports/playwright",
+    "test:setup": "sh scripts/setup-tests.sh",
     "postinstall": "prisma generate",
     "db:up": "docker compose up -d --wait db",
     "db:down": "docker compose down",
@@ -50,17 +58,22 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@tanstack/react-query-devtools": "^5.108.5",
     "@types/node": "^22",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@vitest/coverage-v8": "^5.1.2",
     "dotenv": "^18.0.10",
     "eslint": "^10",
     "eslint-config-next": "16.5.0",
     "eslint-config-prettier": "^10.1.9",
+    "pg": "^8.23.1",
     "prettier": "^3.10.2",
     "prisma": "7.10.1",
     "tsx": "^4.23.15",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   }
 }

@@ -10,3 +10,6 @@ coverage
 docs
 AGENTS.md
 CLAUDE.md
+tests/reports
+test-results
+playwright-report

@@ -49,3 +49,8 @@ next-env.d.ts
 
 # Bitácoras de interacción con la IA: material de trabajo local, no son entregables del repositorio
 /docs/bitacora-*.md
+
+# Informes y artefactos de las pruebas (cobertura, Playwright): se regeneran en cada ejecución
+/tests/reports/
+/test-results/
+/playwright-report/

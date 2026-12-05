@@ -40,7 +40,15 @@ const eslintConfig = defineConfig([
   },
   // Desactiva las reglas de estilo que entran en conflicto con Prettier. Debe ir al final.
   prettier,
-  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "src/generated/**"]),
+  globalIgnores([
+    ".next/**",
+    "out/**",
+    "build/**",
+    "next-env.d.ts",
+    "src/generated/**",
+    "tests/reports/**",
+    "test-results/**",
+  ]),
 ]);
 
 export default eslintConfig;
